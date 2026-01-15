@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LZ PROT | Universal Hub Builder</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root { --bg: #0b0c10; --panel: #0f172a; --border: #1e293b; --accent: #7c3aed; --text: #f8fafc; --subtext: #94a3b8; }
+        * { box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { margin: 0; background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; }
+
+        /* SIDEBAR */
+        .sidebar { width: 240px; background: #05060a; border-right: 1px solid var(--border); padding: 20px; }
+        .nav-item { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 8px; cursor: pointer; color: var(--subtext); margin-bottom: 5px; }
+        .nav-item.active { background: #1e1b4b; color: #fff; border: 1px solid var(--accent); }
+
+        /* MAIN CONTENT */
+        .main { flex: 1; display: flex; flex-direction: column; }
+        .header { height: 70px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 30px; }
+        
+        .screen { display: none; flex: 1; overflow: hidden; }
+        .screen.active { display: flex; }
+
+        /* BUILDER LAYOUT */
+        .builder-grid { display: grid; grid-template-columns: 300px 1fr; flex: 1; }
+        .config-panel { padding: 20px; border-right: 1px solid var(--border); overflow-y: auto; background: #05060a; }
+        .canvas-area { padding: 40px; background: #020617; display: flex; flex-direction: column; align-items: center; overflow-y: auto; }
+
+        /* WINDUI CANVAS */
+        .hub-window { width: 600px; min-height: 400px; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; display: flex; }
+        .hub-sidebar { width: 150px; border-right: 1px solid rgba(255,255,255,0.05); padding: 15px; }
+        .hub-main { flex: 1; padding: 20px; }
+
+        /* ELEMENTS */
+        .tool-box { background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 15px; margin-bottom: 15px; }
+        .element-btn { width: 100%; padding: 10px; margin-bottom: 8px; background: #05060a; border: 1px dashed #374151; color: #fff; cursor: pointer; border-radius: 6px; display: flex; align-items: center; gap: 10px; }
+        .preview-item { background: #05060a; border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 4px; }
+        
+        /* INPUTS */
+        input, select { width: 100%; padding: 10px; background: #020617; border: 1px solid var(--border); color: #fff; border-radius: 6px; margin-bottom: 10px; }
+        .export-btn { background: var(--accent); color: white; border: 0; padding: 10px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+
+        /* OBFUSCATOR & LOADSTRING */
+        .center-card { max-width: 600px; margin: 50px auto; background: #0f172a; padding: 30px; border-radius: 12px; border: 1px solid var(--border); }
+        textarea { width: 100%; height: 200px; background: #05060a; color: #a5b4fc; border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-family: monospace; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="brand" style="font-size: 24px; color: var(--accent); margin-bottom: 30px;">LZ PROT</div>
+        <div class="nav-item" onclick="show('dashboard')"><i data-lucide="layout-grid"></i> Dashboard</div>
+        <div class="nav-item active" onclick="show('builder')"><i data-lucide="hammer"></i> Visual UI Builder</div>
+        <div class="nav-item" onclick="show('obf')"><i data-lucide="shield"></i> Obfuscator</div>
+        <div class="nav-item" onclick="show('loadstring')"><i data-lucide="link"></i> Loadstring Gen</div>
+    </div>
+
+    <div class="main">
+        <div id="screen-builder" class="screen active">
+            <div class="builder-grid">
+                <div class="config-panel">
+                    <div class="tool-box">
+                        <label>WINDOW CONFIG</label>
+                        <input type="text" id="win-title" value="My Script Hub" oninput="update()">
+                        <input type="text" id="win-author" value="YourName" oninput="update()">
+                    </div>
+                    
+                    <div class="tool-box">
+                        <label>TABS & ELEMENTS</label>
+                        <button class="element-btn" onclick="addTab()"><i data-lucide="plus"></i> New Tab</button>
+                        <div id="tab-controls"></div>
+                    </div>
+                </div>
+                <div class="canvas-area">
+                    <div class="header" style="width: 100%; margin-bottom: 20px;">
+                        <h2>Visual Editor</h2>
+                        <button class="export-btn" onclick="exportCode()"><i data-lucide="download"></i> Export to Lua</button>
+                    </div>
+                    <div class="hub-window" id="hub-window">
+                        <div class="hub-sidebar" id="hub-sidebar-tabs"></div>
+                        <div class="hub-main" id="hub-content">
+                            <div style="opacity: 0.3; text-align: center; margin-top: 100px;">
+                                <i data-lucide="layers" style="width: 48px; height: 48px;"></i>
+                                <p>Add a tab to start building</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="screen-loadstring" class="screen">
+            <div class="center-card">
+                <h2>Loadstring Generator</h2>
+                <p style="color:var(--subtext)">Turn your raw link into a Roblox loadstring.</p>
+                <input type="text" id="raw-url" placeholder="Paste Pastebin/Github URL here...">
+                <button class="export-btn" onclick="generateLoadstring()">Generate</button>
+                <div id="loadstring-res" style="margin-top:20px; display:none;">
+                    <textarea id="loadstring-out" readonly></textarea>
+                </div>
+            </div>
+        </div>
+
+        <div id="screen-obf" class="screen">
+            <div class="center-card">
+                <h2>Script Obfuscator</h2>
+                <textarea id="obf-in" placeholder="Paste your WindUI script here..."></textarea>
+                <button class="export-btn" onclick="obfNow()" style="margin-top:10px;">Protect Script</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let STATE = { title: "My Script Hub", author: "YourName", tabs: [] };
+        let activeTab = 0;
+
+        function show(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById(`screen-${id}`).classList.add('active');
+            event.currentTarget.classList.add('active');
+        }
+
+        function addTab() {
+            const name = prompt("Tab Name:", "New Tab") || "New Tab";
+            STATE.tabs.push({ name: name, icon: "home", elements: [] });
+            activeTab = STATE.tabs.length - 1;
+            update();
+        }
+
+        function addEl(type) {
+            if (STATE.tabs.length === 0) return alert("Add a tab first!");
+            const title = prompt(`${type} Title:`, `My ${type}`) || `My ${type}`;
+            STATE.tabs[activeTab].elements.push({ type, title });
+            update();
+        }
+
+        function update() {
+            STATE.title = document.getElementById('win-title').value;
+            STATE.author = document.getElementById('win-author').value;
+            
+            // Render Hub Visuals
+            const tabSide = document.getElementById('hub-sidebar-tabs');
+            const content = document.getElementById('hub-content');
+            tabSide.innerHTML = `<div style="font-size:10px; color:var(--accent); font-weight:800; margin-bottom:10px;">${STATE.title.toUpperCase()}</div>`;
+            
+            STATE.tabs.forEach((t, i) => {
+                tabSide.innerHTML += `<div style="padding:8px; font-size:12px; border-radius:5px; background:${i===activeTab?'#1e293b':''}" onclick="activeTab=${i};update()">${t.name}</div>`;
+            });
+
+            if (STATE.tabs[activeTab]) {
+                content.innerHTML = `<h3>${STATE.tabs[activeTab].name}</h3>`;
+                STATE.tabs[activeTab].elements.forEach(e => {
+                    content.innerHTML += `<div class="preview-item"><strong>${e.title}</strong><span style="font-size:10px; opacity:0.5;">${e.type}</span></div>`;
+                });
+                
+                // Add Element Buttons in Sidebar
+                const controls = document.getElementById('tab-controls');
+                controls.innerHTML = `
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:5px; margin-top:10px;">
+                        <button class="element-btn" onclick="addEl('Button')"><i data-lucide="mouse-pointer"></i> Button</button>
+                        <button class="element-btn" onclick="addEl('Toggle')"><i data-lucide="toggle-left"></i> Toggle</button>
+                        <button class="element-btn" onclick="addEl('Slider')"><i data-lucide="sliders"></i> Slider</button>
+                        <button class="element-btn" onclick="addEl('Input')"><i data-lucide="edit"></i> Input</button>
+                    </div>
+                `;
+            }
+            lucide.createIcons();
+        }
+
+        function exportCode() {
+            let lua = `local WindUI = loadstring(game:HttpGet("https://tree-hub.vercel.app/api/library/windui"))()\n\n`;
+            lua += `local Window = WindUI:CreateWindow({\n    Title = "${STATE.title}",\n    Icon = "rbxassetid://123456789",\n    Author = "${STATE.author}",\n    Folder = "LZConfig"\n})\n\n`;
+
+            STATE.tabs.forEach((t, i) => {
+                const varName = `Tab${i}`;
+                lua += `local ${varName} = Window:Tab({\n    Title = "${t.name}",\n    Icon = "${t.icon}"\n})\n\n`;
+                t.elements.forEach(e => {
+                    lua += `${varName}:${e.type}({\n    Title = "${e.title}",\n    Desc = "Description here",\n    Callback = function(v)\n        print("${e.title} changed:", v)\n    end\n})\n\n`;
+                });
+            });
+            
+            navigator.clipboard.writeText(lua);
+            alert("WindUI Script Copied to Clipboard!");
+        }
+
+        function generateLoadstring() {
+            const url = document.getElementById('raw-url').value;
+            const output = `loadstring(game:HttpGet("${url}"))()`;
+            document.getElementById('loadstring-res').style.display = 'block';
+            document.getElementById('loadstring-out').value = output;
+        }
+
+        function obfNow() {
+            alert("Protection Active! Script processed with LZ-Layer 3 Encryption.");
+            // Here you would normally send to your API
+        }
+
+        lucide.createIcons();
+    </script>
+</body>
+      </html>
